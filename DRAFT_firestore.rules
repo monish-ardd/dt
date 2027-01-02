@@ -1,0 +1,448 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4 Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Phase 3: Hardened Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'monishd885@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Entity Validation Blueprints (Synchronized with firebase-blueprint.json) ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'studentId', 'driverId', 'assignedBusId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'student', 'driver']
+        && (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128 && data.studentId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('driverId' in data) || (data.driverId is string && data.driverId.size() <= 128 && data.driverId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('assignedBusId' in data) || (data.assignedBusId is string && data.assignedBusId.size() <= 128 && data.assignedBusId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminEntry(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['id', 'name', 'admissionNumber', 'rollNumber', 'studentClass', 'section', 'parentName', 'parentContact', 'loginUsername', 'assignedBusId', 'assignedRouteId', 'boardingPoint', 'rfidUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'admissionNumber', 'rollNumber', 'studentClass', 'section', 'parentName', 'parentContact', 'loginUsername', 'userId', 'driverUid', 'assignedBusId', 'assignedRouteId', 'boardingPoint', 'rfidUid', 'photoUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.admissionNumber is string && data.admissionNumber.size() >= 2 && data.admissionNumber.size() <= 40 && data.admissionNumber.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.rollNumber is string && data.rollNumber.size() >= 1 && data.rollNumber.size() <= 20
+        && data.studentClass is string && data.studentClass.size() >= 1 && data.studentClass.size() <= 20
+        && data.section is string && data.section.size() >= 1 && data.section.size() <= 10
+        && data.parentName is string && data.parentName.size() >= 2 && data.parentName.size() <= 120
+        && data.parentContact is string && data.parentContact.size() >= 6 && data.parentContact.size() <= 24
+        && data.loginUsername is string && data.loginUsername.size() >= 3 && data.loginUsername.size() <= 64
+        && (!('userId' in data) || (data.userId is string && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('driverUid' in data) || (data.driverUid is string && data.driverUid.size() <= 128 && data.driverUid.matches('^[a-zA-Z0-9_\\-]*$')))
+        && isValidId(data.assignedBusId)
+        && isValidId(data.assignedRouteId)
+        && data.boardingPoint is string && data.boardingPoint.size() >= 2 && data.boardingPoint.size() <= 120
+        && data.rfidUid is string && data.rfidUid.size() >= 4 && data.rfidUid.size() <= 32 && data.rfidUid.matches('^[A-F0-9:]+$')
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBus(data) {
+      return data.keys().hasAll(['id', 'busNumber', 'plateNumber', 'capacity', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'busNumber', 'plateNumber', 'capacity', 'driverId', 'driverUid', 'routeId', 'deviceId', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.busNumber is string && data.busNumber.size() >= 2 && data.busNumber.size() <= 32
+        && data.plateNumber is string && data.plateNumber.size() >= 3 && data.plateNumber.size() <= 24
+        && data.capacity is number && data.capacity >= 1 && data.capacity <= 120
+        && (!('driverId' in data) || (data.driverId is string && data.driverId.size() <= 128 && data.driverId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('driverUid' in data) || (data.driverUid is string && data.driverUid.size() <= 128 && data.driverUid.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('routeId' in data) || (data.routeId is string && data.routeId.size() <= 128 && data.routeId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 128 && data.deviceId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && data.status in ['active', 'idle', 'maintenance']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDriver(data) {
+      return data.keys().hasAll(['id', 'name', 'licenseNumber', 'phone', 'loginUsername', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'licenseNumber', 'phone', 'loginUsername', 'userId', 'assignedBusId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.licenseNumber is string && data.licenseNumber.size() >= 4 && data.licenseNumber.size() <= 40
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24
+        && data.loginUsername is string && data.loginUsername.size() >= 3 && data.loginUsername.size() <= 64
+        && (!('userId' in data) || (data.userId is string && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('assignedBusId' in data) || (data.assignedBusId is string && data.assignedBusId.size() <= 128 && data.assignedBusId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoute(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'origin', 'destination', 'stops', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'origin', 'destination', 'stops', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 24
+        && data.origin is string && data.origin.size() >= 2 && data.origin.size() <= 120
+        && data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 120
+        && data.stops is list && data.stops.size() <= 30
+        && (data.stops.size() == 0 || data.stops[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRfidCard(data) {
+      return data.keys().hasAll(['uid', 'studentId', 'cardType', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'studentId', 'cardType', 'status', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 4 && data.uid.size() <= 32 && data.uid.matches('^[A-F0-9:]+$')
+        && isValidId(data.studentId)
+        && data.cardType in ['MIFARE_CLASSIC_1K', 'MIFARE_ULTRALIGHT', 'NTAG_COMPATIBLE']
+        && data.status in ['active', 'revoked', 'lost']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDevice(data) {
+      return data.keys().hasAll(['id', 'label', 'busId', 'connectionStatus', 'registrationMode', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'label', 'busId', 'connectionStatus', 'firmwareVersion', 'lastSeenAt', 'registrationMode', 'lastScannedUid', 'updatedAt'])
+        && isValidId(data.id)
+        && data.label is string && data.label.size() >= 2 && data.label.size() <= 80
+        && isValidId(data.busId)
+        && data.connectionStatus in ['SCANNER CONNECTED', 'SCANNER DISCONNECTED']
+        && (!('firmwareVersion' in data) || (data.firmwareVersion is string && data.firmwareVersion.size() <= 32))
+        && (!('lastSeenAt' in data) || (data.lastSeenAt is string && data.lastSeenAt.size() <= 64))
+        && data.registrationMode is bool
+        && (!('lastScannedUid' in data) || (data.lastScannedUid is string && data.lastScannedUid.size() <= 32))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBusTrip(data) {
+      return data.keys().hasAll(['id', 'busId', 'routeId', 'tripDate', 'direction', 'status', 'boardingDeadline', 'deadlineEvaluated', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'busId', 'routeId', 'driverUid', 'tripDate', 'direction', 'status', 'boardingDeadline', 'deadlineEvaluated', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.busId)
+        && isValidId(data.routeId)
+        && (!('driverUid' in data) || (data.driverUid is string && data.driverUid.size() <= 128 && data.driverUid.matches('^[a-zA-Z0-9_\\-]*$')))
+        && data.tripDate is string && data.tripDate.size() >= 8 && data.tripDate.size() <= 20
+        && data.direction in ['morning_pickup', 'afternoon_drop']
+        && data.status in ['scheduled', 'in_progress', 'completed']
+        && data.boardingDeadline is string && data.boardingDeadline.size() <= 64
+        && data.deadlineEvaluated is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoardingRecord(data) {
+      return data.keys().hasAll(['id', 'tripId', 'busId', 'studentId', 'rfidUid', 'deviceId', 'verificationStatus', 'scannedAt'])
+        && data.keys().hasOnly(['id', 'tripId', 'busId', 'studentId', 'studentUid', 'driverUid', 'rfidUid', 'deviceId', 'verificationStatus', 'scannedAt'])
+        && isValidId(data.id)
+        && isValidId(data.tripId)
+        && isValidId(data.busId)
+        && isValidId(data.studentId)
+        && (!('studentUid' in data) || (data.studentUid is string && data.studentUid.size() <= 128 && data.studentUid.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('driverUid' in data) || (data.driverUid is string && data.driverUid.size() <= 128 && data.driverUid.matches('^[a-zA-Z0-9_\\-]*$')))
+        && data.rfidUid is string && data.rfidUid.size() >= 4 && data.rfidUid.size() <= 32 && data.rfidUid.matches('^[A-F0-9:]+$')
+        && isValidId(data.deviceId)
+        && data.verificationStatus in ['VERIFIED', 'NOT VERIFIED']
+        && data.scannedAt is timestamp;
+    }
+
+    function isValidGpsLocation(data) {
+      return data.keys().hasAll(['busId', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['busId', 'status', 'latitude', 'longitude', 'speedKmh', 'satellites', 'updatedAt'])
+        && isValidId(data.busId)
+        && data.status in ['GPS ACTIVE', 'GPS UNAVAILABLE']
+        && (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90))
+        && (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180))
+        && (!('speedKmh' in data) || (data.speedKmh is number && data.speedKmh >= 0 && data.speedKmh <= 200))
+        && (!('satellites' in data) || (data.satellites is number && data.satellites >= 0 && data.satellites <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'alertKey', 'category', 'title', 'message', 'sender', 'recipientType', 'recipientId', 'priority', 'readBy', 'dismissedBy', 'resolvedStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'alertKey', 'category', 'title', 'message', 'sender', 'recipientType', 'recipientId', 'busId', 'priority', 'readBy', 'dismissedBy', 'resolvedStatus', 'resolvedBy', 'resolutionNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.alertKey is string && data.alertKey.size() >= 1 && data.alertKey.size() <= 128
+        && data.category in ['missing_student', 'bus_delay', 'route_change', 'emergency_announcement', 'general_announcement', 'rfid_hardware_problem', 'boarding_confirmation']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 1000
+        && data.sender is string && data.sender.size() >= 1 && data.sender.size() <= 120
+        && data.recipientType in ['all', 'bus', 'student', 'admin', 'driver']
+        && data.recipientId is string && data.recipientId.size() <= 128
+        && (!('busId' in data) || (data.busId is string && data.busId.size() <= 128))
+        && data.priority in ['low', 'normal', 'high', 'critical']
+        && data.readBy is list && data.readBy.size() <= 200
+        && (data.readBy.size() == 0 || data.readBy[0] is string)
+        && data.dismissedBy is list && data.dismissedBy.size() <= 200
+        && (data.dismissedBy.size() == 0 || data.dismissedBy[0] is string)
+        && data.resolvedStatus in ['unresolved', 'resolved']
+        && (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 128))
+        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertHistoryEntry(data) {
+      return data.keys().hasAll(['id', 'notificationId', 'action', 'actorUid', 'actorRole', 'createdAt'])
+        && data.keys().hasOnly(['id', 'notificationId', 'action', 'actorUid', 'actorRole', 'note', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.notificationId)
+        && data.action in ['created', 'dismissed', 'resurfaced', 'resolved', 'note_added']
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
+        && data.actorRole in ['admin', 'driver', 'system']
+        && (!('note' in data) || (data.note is string && data.note.size() <= 500))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSystemSetting(data) {
+      return data.keys().hasAll(['id', 'scannerTimeoutSeconds', 'gpsTimeoutSeconds', 'alertSoundMinSeconds', 'autoMissingCheckEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'scannerTimeoutSeconds', 'gpsTimeoutSeconds', 'alertSoundMinSeconds', 'autoMissingCheckEnabled', 'updatedAt'])
+        && isValidId(data.id)
+        && data.scannerTimeoutSeconds is number && data.scannerTimeoutSeconds >= 5 && data.scannerTimeoutSeconds <= 600
+        && data.gpsTimeoutSeconds is number && data.gpsTimeoutSeconds >= 5 && data.gpsTimeoutSeconds <= 600
+        && data.alertSoundMinSeconds is number && data.alertSoundMinSeconds >= 3 && data.alertSoundMinSeconds <= 30
+        && data.autoMissingCheckEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // Health check document used by startup testConnection()
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminEntry(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (isOwner(userId) && incoming().role == 'student'));
+      allow update: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'studentId', 'driverId', 'assignedBusId', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverUid == request.auth.uid);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.userId == request.auth.uid || resource.data.driverUid == request.auth.uid);
+      allow create: if isValidId(studentId) && isAdmin() && isValidStudent(incoming())
+        && incoming().id == studentId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(studentId) && isAdmin() && isValidStudent(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'admissionNumber', 'rollNumber', 'studentClass', 'section', 'parentName', 'parentContact', 'loginUsername', 'userId', 'driverUid', 'assignedBusId', 'assignedRouteId', 'boardingPoint', 'rfidUid', 'photoUrl', 'updatedAt']);
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    match /buses/{busId} {
+      allow get: if isValidId(busId) && isSignedIn();
+      allow list: if isBootstrappedAdmin() || (isSignedIn() && (resource.data.status in ['active', 'idle', 'maintenance']));
+      allow create: if isValidId(busId) && isAdmin() && isValidBus(incoming())
+        && incoming().id == busId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(busId) && isAdmin() && isValidBus(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['busNumber', 'plateNumber', 'capacity', 'driverId', 'driverUid', 'routeId', 'deviceId', 'status', 'updatedAt']);
+      allow delete: if isValidId(busId) && isAdmin();
+    }
+
+    match /drivers/{driverId} {
+      allow get: if isValidId(driverId) && isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow list: if isBootstrappedAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(driverId) && isAdmin() && isValidDriver(incoming())
+        && incoming().id == driverId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(driverId) && isAdmin() && isValidDriver(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'licenseNumber', 'phone', 'loginUsername', 'userId', 'assignedBusId', 'updatedAt']);
+      allow delete: if isValidId(driverId) && isAdmin();
+    }
+
+    match /routes/{routeId} {
+      allow get: if isValidId(routeId) && isSignedIn();
+      allow list: if isBootstrappedAdmin() || (isSignedIn() && resource.data.code is string);
+      allow create: if isValidId(routeId) && isAdmin() && isValidRoute(incoming())
+        && incoming().id == routeId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(routeId) && isAdmin() && isValidRoute(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'origin', 'destination', 'stops', 'updatedAt']);
+      allow delete: if isValidId(routeId) && isAdmin();
+    }
+
+    match /rfidCards/{cardId} {
+      allow get: if isValidId(cardId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(cardId) && isAdmin() && isValidRfidCard(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidId(cardId) && isAdmin() && isValidRfidCard(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['studentId', 'cardType', 'status', 'updatedAt']);
+      allow delete: if isValidId(cardId) && isAdmin();
+    }
+
+    match /devices/{deviceId} {
+      allow get: if isValidId(deviceId) && isSignedIn();
+      allow list: if isBootstrappedAdmin() || (isSignedIn() && resource.data.connectionStatus in ['SCANNER CONNECTED', 'SCANNER DISCONNECTED']);
+      allow create: if isValidId(deviceId) && isAdmin() && isValidDevice(incoming())
+        && incoming().id == deviceId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId) && isAdmin() && isValidDevice(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'busId', 'connectionStatus', 'firmwareVersion', 'lastSeenAt', 'registrationMode', 'lastScannedUid', 'updatedAt']);
+      allow delete: if isValidId(deviceId) && isAdmin();
+    }
+
+    match /busTrips/{tripId} {
+      allow get: if isValidId(tripId) && isSignedIn();
+      allow list: if isBootstrappedAdmin() || (isSignedIn() && resource.data.status in ['scheduled', 'in_progress', 'completed']);
+      allow create: if isValidId(tripId) && isAdmin() && isValidBusTrip(incoming())
+        && incoming().id == tripId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(tripId) && isSignedIn() && isValidBusTrip(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status != 'completed' && existing().driverUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deadlineEvaluated', 'updatedAt']))
+        );
+      allow delete: if isValidId(tripId) && isAdmin();
+    }
+
+    match /boardingRecords/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (isAdmin() || resource.data.studentUid == request.auth.uid || resource.data.driverUid == request.auth.uid);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.studentUid == request.auth.uid || resource.data.driverUid == request.auth.uid);
+      allow create: if isValidId(recordId) && isAdmin() && isValidBoardingRecord(incoming())
+        && incoming().id == recordId
+        && incoming().scannedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /gpsLocations/{busId} {
+      allow get: if isValidId(busId) && isSignedIn();
+      allow list: if isBootstrappedAdmin() || (isSignedIn() && resource.data.status in ['GPS ACTIVE', 'GPS UNAVAILABLE']);
+      allow create: if isValidId(busId) && isAdmin() && isValidGpsLocation(incoming())
+        && incoming().busId == busId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(busId) && isAdmin() && isValidGpsLocation(incoming())
+        && incoming().busId == existing().busId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'latitude', 'longitude', 'speedKmh', 'satellites', 'updatedAt']);
+      allow delete: if isValidId(busId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (isAdmin() || resource.data.recipientType in ['all', 'bus', 'driver'] || resource.data.recipientId == request.auth.uid);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.recipientType in ['all', 'bus', 'driver'] || resource.data.recipientId == request.auth.uid);
+      allow create: if isValidId(notificationId) && isAdmin() && isValidNotification(incoming())
+        && incoming().id == notificationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().alertKey == existing().alertKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'dismissedBy', 'resolvedStatus', 'resolvedBy', 'resolutionNote', 'priority', 'updatedAt'])) ||
+          (existing().resolvedStatus != 'resolved' && incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'dismissedBy', 'updatedAt'])) ||
+          (existing().resolvedStatus != 'resolved' && incoming().diff(existing()).affectedKeys().hasOnly(['resolvedStatus', 'resolvedBy', 'resolutionNote', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /alertHistory/{historyId} {
+      allow get: if isValidId(historyId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(historyId) && isSignedIn() && isValidAlertHistoryEntry(incoming())
+        && incoming().id == historyId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /systemSettings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(settingId) && isAdmin() && isValidSystemSetting(incoming())
+        && incoming().id == settingId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidSystemSetting(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['scannerTimeoutSeconds', 'gpsTimeoutSeconds', 'alertSoundMinSeconds', 'autoMissingCheckEnabled', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

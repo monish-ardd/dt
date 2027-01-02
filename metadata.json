@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix TransitGuard — School Bus Tracking \u0026 Student Safety System",
+  "description": "Real-time school bus tracking, ESP32 RC522 RFID student boarding verification, NEO-6M GPS telemetry, missing-student alerts, and 3-second audible alert management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

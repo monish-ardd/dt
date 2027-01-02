@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated application user profile with role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "student", "driver"] },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "driverId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "assignedBusId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Trusted administrator lookup record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Registered school bus student profile with assigned RFID UID and bus route.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "admissionNumber": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rollNumber": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "studentClass": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "section": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "parentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "parentContact": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "loginUsername": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "driverUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "assignedBusId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedRouteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "boardingPoint": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "rfidUid": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-F0-9:]+$" },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "admissionNumber", "rollNumber", "studentClass", "section", "parentName", "parentContact", "loginUsername", "assignedBusId", "assignedRouteId", "boardingPoint", "rfidUid", "createdAt", "updatedAt"]
+    },
+    "Bus": {
+      "title": "Bus",
+      "description": "School bus fleet vehicle record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "busNumber": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "plateNumber": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "capacity": { "type": "number" },
+        "driverId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "driverUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "routeId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "status": { "type": "string", "enum": ["active", "idle", "maintenance"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "busNumber", "plateNumber", "capacity", "status", "createdAt", "updatedAt"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Authorized school bus driver record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "licenseNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "loginUsername": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "assignedBusId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "licenseNumber", "phone", "loginUsername", "createdAt", "updatedAt"]
+    },
+    "Route": {
+      "title": "Route",
+      "description": "Bus route definition with ordered boarding stops.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "origin": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "destination": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "stops": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "origin", "destination", "stops", "createdAt", "updatedAt"]
+    },
+    "RfidCard": {
+      "title": "RfidCard",
+      "description": "Registered 13.56 MHz RC522 RFID card UID bound to a single student.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-F0-9:]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cardType": { "type": "string", "enum": ["MIFARE_CLASSIC_1K", "MIFARE_ULTRALIGHT", "NTAG_COMPATIBLE"] },
+        "status": { "type": "string", "enum": ["active", "revoked", "lost"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "studentId", "cardType", "status", "createdAt", "updatedAt"]
+    },
+    "Device": {
+      "title": "Device",
+      "description": "ESP32-WROOM-32 + RC522 hardware scanner telemetry record (secrets stored server-side only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "busId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "connectionStatus": { "type": "string", "enum": ["SCANNER CONNECTED", "SCANNER DISCONNECTED"] },
+        "firmwareVersion": { "type": "string", "maxLength": 32 },
+        "lastSeenAt": { "type": "string", "maxLength": 64 },
+        "registrationMode": { "type": "boolean" },
+        "lastScannedUid": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "busId", "connectionStatus", "registrationMode", "updatedAt"]
+    },
+    "BusTrip": {
+      "title": "BusTrip",
+      "description": "Scheduled or active daily bus trip with boarding deadline.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "busId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "routeId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driverUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "tripDate": { "type": "string", "maxLength": 20 },
+        "direction": { "type": "string", "enum": ["morning_pickup", "afternoon_drop"] },
+        "status": { "type": "string", "enum": ["scheduled", "in_progress", "completed"] },
+        "boardingDeadline": { "type": "string", "maxLength": 64 },
+        "deadlineEvaluated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "busId", "routeId", "tripDate", "direction", "status", "boardingDeadline", "deadlineEvaluated", "createdAt", "updatedAt"]
+    },
+    "BoardingRecord": {
+      "title": "BoardingRecord",
+      "description": "Immutable hardware-verified student boarding event for a specific trip.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tripId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "busId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "driverUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "rfidUid": { "type": "string", "maxLength": 32, "pattern": "^[A-F0-9:]+$" },
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verificationStatus": { "type": "string", "enum": ["VERIFIED", "NOT VERIFIED"] },
+        "scannedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tripId", "busId", "studentId", "rfidUid", "deviceId", "verificationStatus", "scannedAt"]
+    },
+    "GpsLocation": {
+      "title": "GpsLocation",
+      "description": "Latest NEO-6M GPS telemetry or unavailable state for a bus.",
+      "type": "object",
+      "properties": {
+        "busId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["GPS ACTIVE", "GPS UNAVAILABLE"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "speedKmh": { "type": "number" },
+        "satellites": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["busId", "status", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Persistent real-time safety notification with dismiss and resolve lifecycle.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "alertKey": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["missing_student", "bus_delay", "route_change", "emergency_announcement", "general_announcement", "rfid_hardware_problem", "boarding_confirmation"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "sender": { "type": "string", "maxLength": 120 },
+        "recipientType": { "type": "string", "enum": ["all", "bus", "student", "admin", "driver"] },
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "busId": { "type": "string", "maxLength": 128 },
+        "priority": { "type": "string", "enum": ["low", "normal", "high", "critical"] },
+        "readBy": { "type": "array" },
+        "dismissedBy": { "type": "array" },
+        "resolvedStatus": { "type": "string", "enum": ["unresolved", "resolved"] },
+        "resolvedBy": { "type": "string", "maxLength": 128 },
+        "resolutionNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "alertKey", "category", "title", "message", "sender", "recipientType", "recipientId", "priority", "readBy", "dismissedBy", "resolvedStatus", "createdAt", "updatedAt"]
+    },
+    "AlertHistoryEntry": {
+      "title": "AlertHistoryEntry",
+      "description": "Immutable audit trail entry for alert creation, dismissal, escalation, and resolution.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "notificationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "enum": ["created", "dismissed", "resurfaced", "resolved", "note_added"] },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "enum": ["admin", "driver", "system"] },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "notificationId", "action", "actorUid", "actorRole", "createdAt"]
+    },
+    "SystemSetting": {
+      "title": "SystemSetting",
+      "description": "Global school transport system configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scannerTimeoutSeconds": { "type": "number" },
+        "gpsTimeoutSeconds": { "type": "number" },
+        "alertSoundMinSeconds": { "type": "number" },
+        "autoMissingCheckEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "scannerTimeoutSeconds", "gpsTimeoutSeconds", "alertSoundMinSeconds", "autoMissingCheckEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and RBAC role bindings."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Authorized admin UID registry."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Registered students and RFID card assignments."
+    },
+    "/buses/{busId}": {
+      "schema": { "$ref": "#/entities/Bus" },
+      "description": "School bus fleet records."
+    },
+    "/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Authorized bus drivers."
+    },
+    "/routes/{routeId}": {
+      "schema": { "$ref": "#/entities/Route" },
+      "description": "Bus routes and boarding stops."
+    },
+    "/rfidCards/{cardId}": {
+      "schema": { "$ref": "#/entities/RfidCard" },
+      "description": "Registered 13.56 MHz RFID card mappings."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/Device" },
+      "description": "ESP32 + RC522 scanner hardware status."
+    },
+    "/busTrips/{tripId}": {
+      "schema": { "$ref": "#/entities/BusTrip" },
+      "description": "Daily bus trips and boarding deadlines."
+    },
+    "/boardingRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/BoardingRecord" },
+      "description": "Hardware-verified student boarding records."
+    },
+    "/gpsLocations/{busId}": {
+      "schema": { "$ref": "#/entities/GpsLocation" },
+      "description": "Latest NEO-6M GPS coordinate state per bus."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Persistent safety alerts and announcements."
+    },
+    "/alertHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/AlertHistoryEntry" },
+      "description": "Immutable audit log for alert actions."
+    },
+    "/systemSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSetting" },
+      "description": "System timing and alert thresholds."
+    }
+  }
+}
